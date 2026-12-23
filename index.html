@@ -1,0 +1,69 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GPS Camera Pro</title>
+<meta name="claude:search" content="Pratinjau aplikasi GPS Camera: kamera dengan stempel lokasi, waktu, kompas dan peta mini. Bisa ambil foto, zoom, grid dan ganti mode.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}*{box-sizing:inherit;margin:0;padding:0}
+html,body{height:100%;background:#000;color:#fff;font:13px system-ui,sans-serif}
+#app{height:100%;max-width:440px;margin:auto;display:flex;flex-direction:column}
+#top{text-align:center;padding:8px;color:#bbb}#view{flex:1;min-height:0;position:relative;overflow:hidden;background:#1d3b24}
+video,#scene{position:absolute;width:100%;height:100%;object-fit:cover;transition:transform .2s}
+.g{background:rgba(40,55,50,.65);backdrop-filter:blur(8px);border:1px solid #ffffff30;border-radius:16px}
+#ov{position:absolute;inset:10px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px;align-items:center}button{font:inherit;color:#fff;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid #8fe3f0}.ic{width:42px;height:42px;border-radius:50%;font-size:18px}.ic.on{background:#1d7f8c}
+.card{padding:10px 12px;line-height:1.6}b{font-size:14px}#sp{flex:1}
+#grid{position:absolute;inset:0;display:none;background:linear-gradient(90deg,#0000 33%,#fff6 33.3%,#0000 33.6%,#0000 66%,#fff6 66.3%,#0000 66.6%),linear-gradient(#0000 33%,#fff6 33.3%,#0000 33.6%,#0000 66%,#fff6 66.3%,#0000 66.6%)}
+#aim{position:absolute;left:50%;top:50%;width:130px;height:130px;margin:-65px;border:1.5px solid #fff8;border-radius:50%}
+#map{width:132px;height:110px;overflow:hidden;position:relative;background:repeating-linear-gradient(35deg,#3d5a3a 0 18px,#8a8f86 18px 22px)}
+#map img{position:absolute;width:256px;height:256px}#dot{position:absolute;left:58px;top:47px;width:14px;height:14px;border-radius:50%;background:#2f7cf6;border:2px solid #fff}
+#map small{position:absolute;bottom:2px;right:6px;font-size:9px;text-shadow:0 0 3px #000}
+#zoom,#modes{display:flex;justify-content:center;gap:6px;padding:7px}#modes{gap:18px;color:#999}#modes button{color:inherit}#modes .on{color:#8fe3f0;font-weight:700}
+#zoom .on{background:#333;border-radius:14px}#zoom button{padding:4px 12px}
+#bar{display:flex;justify-content:space-between;align-items:center;padding:6px 24px 14px}
+#thumb{width:52px;height:52px;border-radius:12px;background:#222 center/cover}#shot{width:70px;height:70px;border-radius:50%;background:#fff;border:4px solid #000;outline:3px solid #fff}
+#modal{position:fixed;inset:0;background:#000e;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}#modal img{max-width:100%;max-height:80%}
+</style></head><body><div id="app">
+<div id="top">🛰 <span id="st">Mencari GPS…</span></div>
+<div id="view"><canvas id="scene" width="600" height="900"></canvas><video id="vid" autoplay playsinline muted></video><div id="grid"></div><div id="aim"></div>
+<div id="ov"><div class="row"><button class="g ic" id="torch" aria-label="Lampu">⚡</button><button class="g ic" id="gbtn" aria-label="Grid">▦</button><button class="g ic" id="flip" aria-label="Balik kamera">🔄</button><span style="flex:1"></span><span class="g card" id="acc">Akurasi –</span></div>
+<div class="g card"><b id="place">📍 Menunggu lokasi</b><div id="coord">–</div><div id="tele">–</div></div><div id="sp"></div>
+<div class="g" id="map"><img id="tile" alt="" hidden><div id="dot"></div><small>© OpenStreetMap</small></div>
+<div class="g card"><b id="time"></b><div id="addr">–</div><div id="wx">–</div></div></div></div>
+<div id="zoom"></div><div id="modes"></div>
+<div id="bar"><button id="thumb" aria-label="Foto terakhir"></button><button id="shot" aria-label="Ambil foto"></button><button class="g ic" id="mapbtn" aria-label="Buka peta">🗺</button></div></div>
+<div id="modal"><img id="big" alt="Foto"><button class="g card" id="close">Tutup</button></div>
+<script>
+const $=i=>document.getElementById(i),v=$('vid'),S={lat:null,lon:null,alt:null,acc:null,dir:null,pitch:0,roll:0,demo:false,place:'Menunggu lokasi',addr:'–',wx:'–',z:1,face:'environment',mode:'GPS CAMERA',torch:false};
+let stream,last=0,photo;
+(function(){const c=$('scene').getContext('2d');let g=c.createLinearGradient(0,0,0,450);g.addColorStop(0,'#8fbce6');g.addColorStop(1,'#e8f1ea');c.fillStyle=g;c.fillRect(0,0,600,900);
+for(let i=0;i<14;i++){c.fillStyle=i%2?'#3f7a2a':'#6ea838';c.beginPath();c.moveTo(0,330+i*42);c.bezierCurveTo(200,260+i*45,350,460+i*35,600,330+i*40);c.lineTo(600,900);c.lineTo(0,900);c.fill()}
+c.font='90px serif';[0,90,200,400,500].forEach((x,i)=>c.fillText('🌴',x,330+i%2*30))})();
+async function cam(){stream?.getTracks().forEach(t=>t.stop());try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:S.face,width:{ideal:1920}}});v.srcObject=stream;v.hidden=false}catch(e){stream=null;v.hidden=true}}
+const dms=(x,p,n)=>{const a=Math.abs(x),d=a|0,m=(a-d)*60|0;return`${d}° ${m}′ ${((a-d)*3600-m*60).toFixed(1)}″ ${x<0?n:p}`};
+const coord=()=>S.lat==null?'–':dms(S.lat,'U','S')+', '+dms(S.lon,'T','B');
+const tele=()=>`Elevasi: ${S.alt==null?'–':Math.round(S.alt)+' m'} • Arah: ${S.dir==null?'–':Math.round(S.dir)+'°'} • Pitch: ${S.pitch.toFixed(1)}° • Roll: ${S.roll.toFixed(1)}°`;
+const now=()=>new Date().toLocaleString('id-ID',{weekday:'long',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+function draw(){$('place').textContent='📍 '+S.place;$('coord').textContent=coord();$('tele').textContent=tele();$('time').textContent=now();$('addr').textContent=S.addr;$('wx').textContent=S.wx;
+$('acc').textContent='Akurasi '+(S.acc==null?'–':'±'+S.acc.toFixed(1)+' m');$('st').textContent=S.demo?'Mode demo: lokasi contoh':S.lat==null?'Mencari GPS…':'GPS terhubung'}
+async function info(){if(Date.now()-last<60000)return;last=Date.now();const q=`${S.lat},${S.lon}`;
+const n=2**16,x=(S.lon+180)/360*n,r=S.lat*Math.PI/180,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n,t=$('tile');
+t.onload=()=>t.hidden=false;t.src=`https://tile.openstreetmap.org/16/${x|0}/${y|0}.png`;t.style.left=66-(x%1)*256+'px';t.style.top=55-(y%1)*256+'px';
+try{const j=await(await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${S.lat}&lon=${S.lon}`)).json(),a=j.address;S.place=[a.village||a.suburb||a.town||a.city,a.state].filter(Boolean).join(', ');S.addr=j.display_name}catch(e){S.addr='Alamat tidak tersedia'}
+try{const j=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${q.split(',')[0]}&longitude=${q.split(',')[1]}&current=temperature_2m`)).json();S.wx='⛅ '+Math.round(j.current.temperature_2m)+'°C'}catch(e){S.wx='Cuaca tidak tersedia'}draw()}
+function demo(){if(S.lat!=null||location.host==='appassets.androidplatform.net')return;Object.assign(S,{demo:true,lat:-8.44281,lon:115.26189,alt:285,acc:2.3,dir:42,place:'UBUD, BALI (DEMO)',addr:'Jl. Raya Tegallalang, Ubud (contoh)',wx:'⛅ 28°C (contoh)'});draw()}
+navigator.geolocation?.watchPosition(p=>{const c=p.coords;if(S.demo){S.demo=false;S.place='Lokasi Anda';last=0}Object.assign(S,{lat:c.latitude,lon:c.longitude,alt:c.altitude,acc:c.accuracy});draw();info()},demo,{enableHighAccuracy:true});setTimeout(demo,4000);
+addEventListener('deviceorientationabsolute',e=>{if(e.alpha!=null){S.dir=(360-e.alpha)%360;S.pitch=e.beta-90;S.roll=e.gamma}});
+function shoot(){const live=stream&&v.videoWidth,src=live?v:$('scene'),w=live?v.videoWidth:600,h=live?v.videoHeight:900,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+x.drawImage(src,(w-w/S.z)/2,(h-h/S.z)/2,w/S.z,h/S.z,0,0,w,h);const f=w/36,L=[S.place,coord(),tele(),now(),S.addr,S.wx];if(S.demo||!live)L.push('DEMO – bukan bukti lokasi');
+x.fillStyle='#000a';x.fillRect(0,h-f*1.5*L.length-f,w,h);x.fillStyle='#fff';x.font=f+'px sans-serif';L.forEach((s,i)=>x.fillText(s,f,h-f*1.5*(L.length-i-1)-f,w-2*f));
+photo=c.toDataURL('image/jpeg',.92);$('thumb').style.backgroundImage=`url(${photo})`;if(window.Android)Android.save(photo.split(',')[1]);else open_()}
+function open_(){if(photo){$('big').src=photo;$('modal').style.display='flex'}}
+function chips(id,list,cur,fn){$(id).replaceChildren(...list.map(n=>{const b=document.createElement('button');b.textContent=id==='zoom'?n+'×':n;b.className=n===cur?'on':'';b.onclick=()=>{fn(n);chips(id,list,n,fn)};return b}))}
+chips('zoom',[1,2,5],1,n=>{S.z=n;v.style.transform=$('scene').style.transform=`scale(${n})`});
+chips('modes',['GPS CAMERA','TELEMETRI','POLOS'],'GPS CAMERA',m=>{$('ov').children[1].hidden=m==='POLOS';$('map').hidden=m!=='GPS CAMERA';$('ov').lastElementChild.hidden=m==='POLOS'});
+$('shot').onclick=shoot;$('thumb').onclick=open_;$('close').onclick=()=>$('modal').style.display='none';
+$('gbtn').onclick=e=>{const g=$('grid').style;g.display=g.display==='block'?'':'block';e.target.classList.toggle('on')};
+$('flip').onclick=()=>{S.face=S.face==='user'?'environment':'user';cam()};
+$('torch').onclick=async e=>{try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:!S.torch}]});S.torch=!S.torch;e.target.classList.toggle('on',S.torch)}catch(x){$('st').textContent='Lampu tidak tersedia'}};
+$('mapbtn').onclick=()=>{if(S.lat!=null)location.href=`https://www.google.com/maps?q=${S.lat},${S.lon}`};
+cam();draw();setInterval(draw,1000);
+</script></body></html>
